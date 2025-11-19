@@ -1,0 +1,842 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>FLAMES Checker — Cool AF</title>
+<style>
+  /* =========================
+     Theme variables + reset
+     ========================= */
+  :root{
+    --bg-1: #060812;
+    --bg-2: #0e1020;
+    --panel: rgba(255,255,255,0.04);
+    --glass-border: rgba(255,255,255,0.06);
+    --muted: #9aa4b2;
+    --text: #eef6ff;
+    --accent-a: #ff6b6b;
+    --accent-b: #ffd86b;
+    --accent-c: #7afcff;
+    --radius: 16px;
+    --shadow: 0 14px 40px rgba(2,8,23,0.6);
+    --glass-blur: 10px;
+    --max-width: 1100px;
+  }
+  html.light{
+    --bg-1: #f6f8fb;
+    --bg-2: #eaf1fb;
+    --panel: rgba(255,255,255,0.9);
+    --glass-border: rgba(11,18,32,0.06);
+    --muted: #495060;
+    --text: #09101a;
+    --accent-a: #c53030;
+    --accent-b: #d97706;
+    --accent-c: #0ea5a4;
+    --shadow: 0 10px 30px rgba(11,18,32,0.06);
+    --glass-blur: 6px;
+  }
+
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    font-family:Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    background:
+      radial-gradient(800px 400px at 10% 20%, rgba(122,252,255,0.03), transparent 6%),
+      radial-gradient(700px 420px at 92% 78%, rgba(255,107,107,0.03), transparent 6%),
+      linear-gradient(180deg,var(--bg-1),var(--bg-2));
+    color:var(--text);
+    -webkit-font-smoothing:antialiased;
+    -moz-osx-font-smoothing:grayscale;
+    padding:28px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:20px;
+    min-height:100vh;
+  }
+
+  /* container layout */
+  .wrap{
+    width:100%;
+    max-width:var(--max-width);
+    display:grid;
+    grid-template-columns: 1fr 380px;
+    gap:20px;
+    align-items:start;
+    position:relative;
+    z-index:1;
+  }
+  @media (max-width:980px){
+    .wrap{ grid-template-columns:1fr; padding-bottom:20px }
+  }
+
+  /* canvas backdrop */
+  canvas#flameCanvas{
+    position:fixed; left:0; top:0; width:100%; height:100%; z-index:0; pointer-events:none;
+    mix-blend-mode:screen; opacity:0.85;
+  }
+
+  header.app-header{
+    grid-column:1 / -1;
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+  }
+  .title{
+    display:flex;align-items:center;gap:12px;
+  }
+  .logo{
+    width:56px;height:56px;border-radius:12px;
+    background:linear-gradient(135deg,var(--accent-a),var(--accent-b));
+    display:grid;place-items:center;color:#111;font-weight:800;font-size:18px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+  }
+  h1{margin:0;font-size:18px}
+  /* removed the p.lead as requested */
+
+  /* theme switch */
+  .theme-toggle{
+    background:transparent;border:0;color:var(--text);padding:8px 12px;border-radius:10px;
+    cursor:pointer;font-weight:700;border:1px solid var(--glass-border);backdrop-filter: blur(var(--glass-blur));
+    transition:all .2s ease;
+  }
+  .theme-toggle:active{ transform:translateY(1px) }
+
+  /* glass card */
+  .card{
+    background: linear-gradient(180deg, rgba(255,255,255,0.02), transparent);
+    border-radius:var(--radius);
+    padding:16px;
+    box-shadow: var(--shadow);
+    border:1px solid var(--glass-border);
+    backdrop-filter: blur(var(--glass-blur));
+  }
+
+  /* left main area */
+  .main{ display:flex;flex-direction:column;gap:12px }
+  .inputs{
+    display:grid;grid-template-columns:1fr 1fr;gap:12px;
+  }
+  @media (max-width:640px){ .inputs{ grid-template-columns:1fr } }
+
+  label.input{ display:flex;flex-direction:column;gap:8px;font-size:13px;color:var(--muted) }
+  input[type="text"]{
+    padding:12px 14px;border-radius:12px;border:1px solid var(--glass-border);
+    background:transparent;color:var(--text);outline:none;font-size:15px;
+    transition:box-shadow .18s, transform .08s;
+  }
+  input[type="text"]:focus{ box-shadow: 0 6px 20px rgba(0,0,0,0.28) ; transform: translateY(-2px) }
+
+  .options{ display:flex;gap:12px;align-items:center;justify-content:space-between }
+  .checkbox{ display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted) }
+  .checkbox input{ width:16px;height:16px }
+
+  .controls{ display:flex;gap:10px;flex-wrap:wrap;padding-top:6px }
+  button.btn{
+    padding:10px 14px;border-radius:12px;border:0;cursor:pointer;font-weight:800;letter-spacing:0.6px;
+    transition:transform .12s ease, box-shadow .12s ease, opacity .12s;
+  }
+  .btn.primary{
+    background:linear-gradient(90deg,var(--accent-a),var(--accent-b));
+    color:#111; box-shadow: 0 8px 30px rgba(255,110,110,0.12), inset 0 -6px 14px rgba(255,255,255,0.06);
+  }
+  .btn.ghost{ background:transparent;border:1px solid var(--glass-border); color:var(--text) }
+  .btn.warn{ background:transparent;border:1px dashed rgba(255,80,80,0.14); color:var(--accent-a) }
+  .btn.small{ padding:8px 10px;font-size:13px }
+
+  /* ripple effect */
+  .btn:after{
+    content:""; position:absolute; border-radius:50%; transform:scale(0);
+    background:rgba(255,255,255,0.08); width:120px;height:120px; opacity:0; pointer-events:none;
+    transition:transform .6s ease, opacity .6s;
+  }
+  .btn:active:after{ transform:scale(1); opacity:1; transition:0s; }
+
+  /* result card */
+  .result{
+    display:flex;gap:16px;align-items:center;flex-wrap:wrap;justify-content:space-between;
+  }
+  .label{ display:flex;flex-direction:column;gap:8px }
+  .big{
+    font-size:44px;font-weight:900;letter-spacing:2px;padding:12px 18px;border-radius:14px;
+    min-width:180px;text-align:center;background:linear-gradient(90deg, rgba(255,255,255,0.02), transparent);
+    border:1px solid var(--glass-border);
+    transition:transform .18s, box-shadow .2s;
+  }
+  .big.pulse{ animation: resultPulse .9s ease; }
+  @keyframes resultPulse{
+    0%{ transform:scale(0.9); opacity:0 }
+    50%{ transform:scale(1.06); opacity:1 }
+    100%{ transform:scale(1); }
+  }
+  .desc{ color:var(--muted); font-size:13px }
+  .desc .muted{ color:var(--muted) }
+
+  /* elimination animation (little wheel) */
+  .wheel{
+    display:flex;gap:6px;align-items:center;justify-content:center;padding:8px;border-radius:10px;
+    background:linear-gradient(90deg, rgba(255,255,255,0.01), transparent);border:1px solid var(--glass-border);
+  }
+  .wheel .chip{ width:36px;height:36px;display:grid;place-items:center;border-radius:8px;font-weight:800 }
+  .chip.dead{ opacity:0.18; transform:scale(0.86); filter:grayscale(60%); }
+  .chip.active{ box-shadow: 0 8px 20px rgba(0,0,0,0.28); transform:translateY(-6px) }
+
+  /* right history */
+  .history{ display:flex;flex-direction:column;gap:12px; }
+  .history .head{ display:flex;justify-content:space-between;align-items:center;gap:8px; }
+  .history-list{ max-height:540px; overflow:auto; padding:8px; border-radius:12px; border:1px solid var(--glass-border);
+    background:linear-gradient(180deg, rgba(255,255,255,0.01), transparent); }
+  .history-row{ display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px;border-radius:12px;margin-bottom:8px;
+    transition:background .12s; }
+  .history-row:hover{ background: linear-gradient(90deg, rgba(255,255,255,0.02), transparent); }
+  .names{ display:flex;flex-direction:column;min-width:0;max-width:220px }
+  .pair{ font-weight:800; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+  .time{ font-size:12px;color:var(--muted) }
+  .result-badge{ padding:6px 10px;border-radius:999px;font-weight:800;font-size:12px;border:1px solid var(--glass-border); min-width:86px;text-align:center; }
+
+  .delete-row{ background:transparent;border:0;color:var(--muted);cursor:pointer;margin-left:6px;font-size:16px }
+
+  /* badge colors */
+  .result-badge[data-r="LOVE"]{ background:linear-gradient(90deg,#ff9bb3,#ff6b6b); color:#2b0711 }
+  .result-badge[data-r="FRIENDS"]{ background:linear-gradient(90deg,#9fe6ff,#6bb8ff); color:#032434 }
+  .result-badge[data-r="AFFECTION"]{ background:linear-gradient(90deg,#fff1b6,#ffd86b); color:#33230a }
+  .result-badge[data-r="MARRIAGE"]{ background:linear-gradient(90deg,#b7ffea,#6ef0b0); color:#06221b }
+  .result-badge[data-r="ENEMY"]{ background:linear-gradient(90deg,#d8b6ff,#b57bff); color:#2c0b3a }
+  .result-badge[data-r="SIBLINGS"]{ background:linear-gradient(90deg,#dff3ff,#bfe9ff); color:#053040 }
+  .result-badge[data-r="SAME"]{ background:linear-gradient(90deg,#e6e6e6,#cfcfcf); color:#0b0b0b }
+
+  /* toast */
+  .toast{ position:fixed;left:50%;transform:translateX(-50%);bottom:26px;background:rgba(20,20,20,0.9);color:white;padding:10px 16px;border-radius:10px;font-weight:800;opacity:0;pointer-events:none;transition:all .28s ease;z-index:9999 }
+  .toast.show{ opacity:1; bottom:44px; pointer-events:auto }
+
+  /* little helpers */
+  .small{ font-size:12px;color:var(--muted) }
+  .muted{ color:var(--muted) }
+
+  /* reduces CPU: limit canvas particles for small screens with media query */
+  @media (max-width:480px){
+    canvas#flameCanvas{ opacity:0.65 }
+  }
+</style>
+</head>
+<body>
+  <!-- Animated flame canvas (decorative, lightweight particle engine) -->
+  <canvas id="flameCanvas" aria-hidden="true"></canvas>
+
+  <div class="wrap" role="main">
+    <!-- header -->
+    <header class="app-header">
+      <div class="title">
+        <div class="logo" aria-hidden="true">FL</div>
+        <div>
+          <h1>FLAMES</h1>
+          <!-- p.lead removed as requested -->
+        </div>
+      </div>
+
+      <div style="display:flex;gap:10px;align-items:center">
+        <button id="themeToggle" class="theme-toggle" aria-pressed="false" aria-label="Toggle light mode">Switch to Light</button>
+        <button id="aboutBtn" class="theme-toggle" aria-label="About this">Info</button>
+      </div>
+    </header>
+
+    <!-- Left: main tool -->
+    <section class="main card" aria-labelledby="mainHeading">
+      <h2 id="mainHeading" style="margin:0 0 6px 0;font-size:15px">Type the names</h2>
+
+      <div class="inputs" role="form" aria-label="FLAMES input form">
+        <label class="input">
+          <span>Person A</span>
+          <input type="text" id="nameA" placeholder="Type your name (eg. Surya)" aria-label="Name A" autocomplete="off" />
+        </label>
+        <label class="input">
+          <span>Person B</span>
+          <input type="text" id="nameB" placeholder="Type their name (eg. Thamanna)" aria-label="Name B" autocomplete="off" />
+        </label>
+      </div>
+
+      <div class="options" style="padding-top:6px;">
+        <div style="display:flex;align-items:center;gap:14px">
+          <label class="checkbox"><input type="checkbox" id="ignoreSpaces" checked aria-checked="true"> Ignore spaces</label>
+          <label class="checkbox"><input type="checkbox" id="caseInsensitive" checked aria-checked="true"> Case-insensitive</label>
+        </div>
+        <div class="small">Enter or click <strong>Check FLAMES</strong></div>
+      </div>
+
+      <div class="controls" style="padding-top:6px; position:relative;">
+        <button id="checkBtn" class="btn primary" aria-label="Check FLAMES">Check FLAMES</button>
+        <button id="resetBtn" class="btn ghost" aria-label="Reset inputs">Reset</button>
+        <button id="copyBtn" class="btn ghost small" aria-label="Copy result">Copy Result</button>
+        <button id="clearHistoryBtn" class="btn warn small" aria-label="Clear saved history">Clear History</button>
+      </div>
+
+      <!-- Animated result panel -->
+      <div class="card" style="margin-top:12px; overflow:visible;">
+        <div class="result" style="align-items:flex-start;">
+          <div style="flex:1">
+            <div class="label">
+              <div style="display:flex;align-items:center;gap:12px;">
+                <div id="resultBig" class="big" aria-live="polite">—</div>
+                <div style="min-width:0">
+                  <div id="resultDesc" class="desc">No result yet. Enter names and press Check FLAMES.</div>
+                  <div id="resultExtra" class="small muted" style="margin-top:8px"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- elimination wheel: dynamic chips that animate when running -->
+            <div style="margin-top:12px; display:flex;align-items:center;gap:12px;">
+              <div class="wheel" id="wheel">
+                <div class="chip" data-letter="F">F</div>
+                <div class="chip" data-letter="L">L</div>
+                <div class="chip" data-letter="A">A</div>
+                <div class="chip" data-letter="M">M</div>
+                <div class="chip" data-letter="E">E</div>
+                <div class="chip" data-letter="S">S</div>
+              </div>
+              <div class="small muted">Elimination preview</div>
+            </div>
+          </div>
+
+          <!-- flame preview (SVG stylized) -->
+          <div style="width:300px;max-width:40%;">
+            <div style="font-size:13px;color:var(--muted);margin-bottom:8px">Preview flames</div>
+            <div style="border-radius:12px;border:1px solid var(--glass-border);padding:12px;background:linear-gradient(180deg, rgba(255,255,255,0.01), transparent);">
+              <svg viewBox="0 0 240 110" width="100%" style="display:block">
+                <!-- layered stylized flames with gentle motion via CSS -->
+                <g id="svggroup">
+                  <path class="fl1" d="M30 80 Q60 10 100 70 Q130 20 170 80 Q200 30 220 80 L30 80 Z" fill="url(#g1)"></path>
+                  <path class="fl2" d="M50 80 Q75 30 105 70 Q135 30 165 70 Q190 45 210 80 L50 80 Z" fill="url(#g2)" opacity="0.9"></path>
+                  <path class="fl3" d="M80 80 Q100 35 120 70 Q140 35 160 70 L80 80 Z" fill="url(#g3)" opacity="0.95"></path>
+                </g>
+                <defs>
+                  <linearGradient id="g1" x1="0" x2="1"><stop offset="0" stop-color="#ffd86b"/><stop offset="1" stop-color="#ff6b6b"/></linearGradient>
+                  <linearGradient id="g2" x1="0" x2="1"><stop offset="0" stop-color="#fff1b6"/><stop offset="1" stop-color="#ff7b6b"/></linearGradient>
+                  <linearGradient id="g3" x1="0" x2="1"><stop offset="0" stop-color="#fff7ea"/><stop offset="1" stop-color="#ff9bb3"/></linearGradient>
+                </defs>
+              </svg>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:8px" class="small muted">Algorithm: remove matching letters → count leftover → circular elimination over F L A M E S. leftover 0 → SAME.</div>
+    </section>
+
+    <!-- Right: history -->
+    <aside class="history card" aria-labelledby="historyHeading">
+      <div class="head">
+        <div>
+          <h3 id="historyHeading" style="margin:0;font-size:15px">History</h3>
+          <div class="small">Saved locally (newest first). Up to 200 entries.</div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button id="exportBtn" class="btn small ghost" title="Export history as JSON" aria-label="Export history">Export</button>
+          <button id="importBtn" class="btn small ghost" title="Import history JSON" aria-label="Import history">Import</button>
+        </div>
+      </div>
+
+      <div class="history-list" id="historyList" role="list" aria-live="polite" aria-label="FLAMES history list">
+        <!-- rows appended here -->
+      </div>
+
+      <div style="display:flex;gap:8px;justify-content:space-between;align-items:center;padding-top:8px">
+        <div class="small" id="historyCount">0 entries</div>
+        <div>
+          <button id="clearAllBtn" class="btn small ghost" aria-label="Clear entire history">Clear</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite">Copied</div>
+
+<script>
+/* ======================================================
+   FLAMES — Enhanced Dynamic Single-file JS
+   - All required features implemented
+   - Added: canvas particle flames backdrop (lightweight), chip elimination animation,
+            neon glow, wheel animation, ripple feedback, SVG flame movement, export/import
+   - Optimized for performance: particle count scales with viewport
+   ====================================================== */
+
+(function(){
+  /* ---------- DOM refs ---------- */
+  const LS_KEY = 'flames_history_v1';
+  const THEME_KEY = 'flames_theme_v1';
+  const MAX_HISTORY = 200;
+
+  const nameA = document.getElementById('nameA');
+  const nameB = document.getElementById('nameB');
+  const ignoreSpaces = document.getElementById('ignoreSpaces');
+  const caseInsensitive = document.getElementById('caseInsensitive');
+  const checkBtn = document.getElementById('checkBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const copyBtn = document.getElementById('copyBtn');
+  const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+  const historyList = document.getElementById('historyList');
+  const resultBig = document.getElementById('resultBig');
+  const resultDesc = document.getElementById('resultDesc');
+  const resultExtra = document.getElementById('resultExtra');
+  const wheel = document.getElementById('wheel');
+  const historyCount = document.getElementById('historyCount');
+  const clearAllBtn = document.getElementById('clearAllBtn');
+  const themeToggle = document.getElementById('themeToggle');
+  const toast = document.getElementById('toast');
+  const exportBtn = document.getElementById('exportBtn');
+  const importBtn = document.getElementById('importBtn');
+  const aboutBtn = document.getElementById('aboutBtn');
+
+  /* ---------- state ---------- */
+  let history = []; // newest-first
+  let lastResult = null;
+
+  /* ---------- small utilities ---------- */
+  function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
+  function showToast(msg='Copied', ms=1400){
+    toast.textContent = msg;
+    toast.classList.add('show');
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(()=> toast.classList.remove('show'), ms);
+  }
+  function formatTime(ts){
+    const d = new Date(ts);
+    return d.toLocaleString();
+  }
+
+  /* ---------- FLAMES algorithm (classic) ---------- */
+  function prepareString(s, ignoreSpacesFlag, caseInsensitiveFlag){
+    if(!s) return '';
+    let out = s;
+    if(ignoreSpacesFlag) out = out.replace(/\s+/g,'');
+    if(caseInsensitiveFlag) out = out.toLowerCase();
+    return out;
+  }
+
+  function removeMatches(a,b){
+    const arrA = a.split('');
+    const arrB = b.split('');
+    for(let i=0;i<arrA.length;i++){
+      const ch = arrA[i];
+      const j = arrB.indexOf(ch);
+      if(j !== -1){
+        arrA[i] = null;
+        arrB[j] = null;
+      }
+    }
+    const aRem = arrA.filter(Boolean).join('');
+    const bRem = arrB.filter(Boolean).join('');
+    return {aRem,bRem};
+  }
+
+  function computeFlames(name1, name2, opts = {ignoreSpaces:true, caseInsensitive:true}){
+    let a = prepareString(name1, opts.ignoreSpaces, opts.caseInsensitive);
+    let b = prepareString(name2, opts.ignoreSpaces, opts.caseInsensitive);
+    if(!a && !b) return {result:'SAME', count:0, explanation:'Both names empty'};
+
+    const {aRem,bRem} = removeMatches(a,b);
+    const leftover = aRem.length + bRem.length;
+    if(leftover === 0) return {result:'SAME', count:0, explanation:`All letters matched`};
+
+    const letters = ['F','L','A','M','E','S'];
+    let list = letters.slice();
+    let pos = 0;
+    while(list.length > 1){
+      const elim = (pos + leftover - 1) % list.length;
+      list.splice(elim,1);
+      pos = elim % list.length;
+    }
+    const mapping = { 'F':'FRIENDS','L':'LOVE','A':'AFFECTION','M':'MARRIAGE','E':'ENEMY','S':'SIBLINGS' };
+    const resLetter = list[0];
+    const resultWord = mapping[resLetter] || 'UNKNOWN';
+    return {
+      result: resultWord,
+      letter: resLetter,
+      count: leftover,
+      explanation: `Leftover letters: ${leftover} (${aRem || '—'} + ${bRem || '—'})`
+    };
+  }
+
+  /* ---------- rendering ---------- */
+  function renderResult(resObj, name1, name2){
+    if(!resObj){
+      resultBig.textContent = '—';
+      resultDesc.textContent = 'No result yet. Enter names and press Check FLAMES.';
+      resultExtra.textContent = '';
+      lastResult = null;
+      return;
+    }
+    const label = resObj.result;
+    // animate
+    resultBig.classList.remove('pulse');
+    void resultBig.offsetWidth;
+    resultBig.classList.add('pulse');
+    resultBig.textContent = label;
+    resultDesc.textContent = resObj.explanation || '';
+    resultExtra.textContent = `FLAMES: ${name1 || '—'} + ${name2 || '—'} => ${label}`;
+    lastResult = {label, name1, name2, ts: Date.now()};
+    // aria
+    resultBig.setAttribute('aria-label', `Result ${label}`);
+  }
+
+  /* ---------- wheel animation utilities ---------- */
+  function animateWheelCount(leftover, finalLetter){
+    // chips are DOM elements in order; we will highlight active and show dead state
+    const chips = Array.from(wheel.querySelectorAll('.chip'));
+    chips.forEach(c => { c.classList.remove('dead','active'); c.style.transition = 'all .18s ease'; c.style.opacity = ''; });
+
+    // quick animated elimination sequence: do up to a limited number of steps to avoid long loops
+    // We simulate the circular elimination visually with a timeout-based sequence
+    const list = chips.map(c => c.dataset.letter);
+    let arr = list.slice();
+    let pos = 0;
+    let steps = 0;
+    const maxSteps = 120; // safety cap
+    const interval = Math.max(80, 260 - leftover); // faster for larger leftover, but clamp
+    function step(){
+      if(arr.length <= 1 || steps > maxSteps) {
+        // final visual: highlight survivor
+        chips.forEach(ch => {
+          if(ch.dataset.letter === arr[0]) { ch.classList.add('active'); ch.classList.remove('dead'); }
+          else { ch.classList.add('dead'); ch.classList.remove('active'); }
+        });
+        return;
+      }
+      const elimIndex = (pos + leftover - 1) % arr.length;
+      const elimLetter = arr[elimIndex];
+      // mark DOM element as dead (fade)
+      const domEl = chips.find(c => c.dataset.letter === elimLetter);
+      if(domEl){
+        domEl.classList.add('active');
+        setTimeout(()=> domEl.classList.add('dead'), interval * 0.7);
+        setTimeout(()=> domEl.classList.remove('active'), interval * 0.9);
+      }
+      // remove from arr
+      arr.splice(elimIndex,1);
+      pos = elimIndex % arr.length;
+      steps++;
+      setTimeout(step, interval);
+    }
+    step();
+  }
+
+  /* ---------- storage ---------- */
+  function loadHistory(){
+    try{
+      const raw = localStorage.getItem(LS_KEY);
+      if(!raw) return [];
+      const parsed = JSON.parse(raw);
+      if(Array.isArray(parsed)) return parsed;
+      return [];
+    }catch(e){
+      console.error('Failed to load history', e);
+      return [];
+    }
+  }
+  function saveHistory(){
+    try{ localStorage.setItem(LS_KEY, JSON.stringify(history.slice(0, MAX_HISTORY))); }
+    catch(e){ console.error('Failed to save history', e); }
+  }
+  function addHistory(a,b,resultLabel){
+    const entry = { id: uid(), a: a||'', b: b||'', result: resultLabel, ts: Date.now() };
+    history.unshift(entry);
+    if(history.length > MAX_HISTORY) history = history.slice(0, MAX_HISTORY);
+    saveHistory(); renderHistory();
+  }
+  function removeHistoryEntry(id){
+    history = history.filter(it => it.id !== id);
+    saveHistory(); renderHistory();
+  }
+  function clearHistoryEntire(){
+    if(!confirm("Are you sure you want to clear the whole history? This cannot be undone.")) return;
+    history = []; saveHistory(); renderHistory(); showToast('History cleared', 1500);
+  }
+
+  /* ---------- render history ---------- */
+  function renderHistory(){
+    historyList.innerHTML = '';
+    if(!history.length){
+      historyList.innerHTML = '<div class="small" style="padding:12px;color:var(--muted)">No saved history yet.</div>';
+    } else {
+      history.forEach(item => {
+        const row = document.createElement('div'); row.className='history-row';
+        row.setAttribute('role','listitem');
+        const names = document.createElement('div'); names.className='names';
+        const pair = document.createElement('div'); pair.className='pair';
+        pair.textContent = `${item.a} + ${item.b}`; pair.title = `${item.a} + ${item.b}`;
+        const time = document.createElement('div'); time.className='time'; time.textContent = formatTime(item.ts);
+        names.appendChild(pair); names.appendChild(time);
+
+        const badge = document.createElement('div'); badge.className='result-badge'; badge.dataset.r = item.result; badge.textContent = item.result;
+
+        const actions = document.createElement('div'); actions.style.display='flex'; actions.style.alignItems='center';
+        const useBtn = document.createElement('button'); useBtn.className='btn small ghost'; useBtn.textContent='Use';
+        useBtn.title='Fill inputs with this entry'; useBtn.onclick = ()=> { nameA.value=item.a; nameB.value=item.b; doCheck(); };
+        const delBtn = document.createElement('button'); delBtn.className='delete-row'; delBtn.title='Delete this history entry'; delBtn.textContent='✖';
+        delBtn.onclick = ()=> removeHistoryEntry(item.id);
+        actions.appendChild(useBtn); actions.appendChild(delBtn);
+
+        row.appendChild(names); row.appendChild(badge); row.appendChild(actions);
+        historyList.appendChild(row);
+      });
+    }
+    historyCount.textContent = `${history.length} entries`;
+  }
+
+  /* ---------- primary actions ---------- */
+  function doCheck(){
+    const aVal = nameA.value.trim();
+    const bVal = nameB.value.trim();
+    if(!aVal && !bVal){ renderResult(null); showToast('Enter both names', 1200); return; }
+    // compute
+    const res = computeFlames(aVal, bVal, {ignoreSpaces: ignoreSpaces.checked, caseInsensitive: caseInsensitive.checked});
+    // animate wheel
+    animateWheelCount(res.count || 0, res.letter);
+    renderResult(res, aVal, bVal);
+    addHistory(aVal, bVal, res.result);
+  }
+
+  function doReset(){
+    nameA.value=''; nameB.value=''; renderResult(null); showToast('Reset',900);
+    // reset wheel visuals
+    const chips = Array.from(wheel.querySelectorAll('.chip'));
+    chips.forEach(c => { c.classList.remove('dead','active'); });
+  }
+
+  function doCopy(){
+    if(!lastResult){
+      showToast('Nothing to copy',1200); return;
+    }
+    const text = `FLAMES: ${lastResult.name1} + ${lastResult.name2} => ${lastResult.label}`;
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(()=> showToast('Copied')).catch(()=> fallbackCopy(text));
+    } else fallbackCopy(text);
+  }
+  function fallbackCopy(text){
+    try{
+      const ta = document.createElement('textarea'); ta.value=text; ta.style.position='fixed'; ta.style.left='-9999px';
+      document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+      showToast('Copied');
+    }catch(e){ showToast('Copy failed'); }
+  }
+
+  /* ---------- URL prefill & auto-run (~600ms) ---------- */
+  function prefillFromURL(){
+    const params = new URLSearchParams(window.location.search);
+    const a = params.get('a'); const b = params.get('b');
+    if(a !== null || b !== null){
+      if(a !== null) nameA.value = decodeURIComponent(a);
+      if(b !== null) nameB.value = decodeURIComponent(b);
+      setTimeout(()=> { doCheck(); }, 600);
+    }
+  }
+
+  /* ---------- export & import ---------- */
+  exportBtn.addEventListener('click', ()=>{
+    const data = JSON.stringify(history, null, 2);
+    const blob = new Blob([data], {type:'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href=url; a.download='flames_history.json'; a.click();
+    URL.revokeObjectURL(url);
+  });
+  importBtn.addEventListener('click', ()=>{
+    const inp = document.createElement('input'); inp.type='file'; inp.accept='application/json';
+    inp.onchange = ()=>{
+      const file = inp.files[0]; if(!file) return;
+      const reader = new FileReader();
+      reader.onload = ()=>{
+        try{
+          const parsed = JSON.parse(reader.result);
+          if(Array.isArray(parsed)){
+            const existing = new Set(history.map(h=>`${h.a}|${h.b}|${h.result}|${h.ts}`));
+            parsed.forEach(p=>{
+              if(p && typeof p.a==='string' && typeof p.b==='string' && typeof p.result==='string'){
+                const key = `${p.a}|${p.b}|${p.result}|${p.ts || Date.now()}`;
+                if(!existing.has(key)){
+                  history.push({ id: p.id || uid(), a:p.a, b:p.b, result:p.result, ts:p.ts || Date.now() });
+                  existing.add(key);
+                }
+              }
+            });
+            history.sort((x,y)=>y.ts - x.ts);
+            history = history.slice(0, MAX_HISTORY);
+            saveHistory(); renderHistory(); showToast('Imported');
+          } else showToast('Invalid file');
+        }catch(e){ showToast('Import failed'); }
+      };
+      reader.readAsText(file);
+    };
+    inp.click();
+  });
+
+  /* ---------- theme toggle ---------- */
+  (function initTheme(){
+    const stored = localStorage.getItem(THEME_KEY);
+    if(stored === 'light'){ document.documentElement.classList.add('light'); themeToggle.textContent='Switch to Dark'; themeToggle.setAttribute('aria-pressed','true'); }
+    else { document.documentElement.classList.remove('light'); themeToggle.textContent='Switch to Light'; themeToggle.setAttribute('aria-pressed','false'); }
+    themeToggle.addEventListener('click', ()=>{
+      const isLight = document.documentElement.classList.toggle('light');
+      if(isLight){ themeToggle.textContent='Switch to Dark'; themeToggle.setAttribute('aria-pressed','true'); localStorage.setItem(THEME_KEY,'light'); }
+      else { themeToggle.textContent='Switch to Light'; themeToggle.setAttribute('aria-pressed','false'); localStorage.setItem(THEME_KEY,'dark'); }
+    });
+  })();
+
+  /* ---------- events ---------- */
+  checkBtn.addEventListener('click', doCheck);
+  resetBtn.addEventListener('click', doReset);
+  copyBtn.addEventListener('click', doCopy);
+  clearHistoryBtn.addEventListener('click', clearHistoryEntire);
+  clearAllBtn.addEventListener('click', clearHistoryEntire);
+
+  nameA.addEventListener('keydown', (e)=>{ if(e.key==='Enter') doCheck(); });
+  nameB.addEventListener('keydown', (e)=>{ if(e.key==='Enter') doCheck(); });
+
+  aboutBtn.addEventListener('click', ()=>{
+    alert('FLAMES — stylish version. No tracking. History stored locally. Press Enter or Check FLAMES to run.');
+  });
+
+  // history delete delegation for safety (redundant with per-row delete)
+  historyList.addEventListener('click', (e)=>{
+    const btn = e.target.closest('.delete-row'); if(!btn) return;
+    const row = btn.closest('.history-row'); if(!row) return;
+    const title = row.querySelector('.pair')?.title; if(!title) return;
+    const found = history.find(h => `${h.a} + ${h.b}` === title);
+    if(found) removeHistoryEntry(found.id);
+  });
+
+  /* ---------- initial load ---------- */
+  history = loadHistory();
+  history.sort((a,b)=>b.ts - a.ts);
+  if(history.length > MAX_HISTORY) history = history.slice(0, MAX_HISTORY);
+  renderHistory();
+  renderResult(null);
+  prefillFromURL();
+
+  /* expose for debug (optional) */
+  window.FLAMES = { computeFlames, history, clearHistoryEntire };
+
+  /* =====================================================
+     Decorative: Canvas flame particle engine (lightweight)
+     - Scales particle count based on viewport; capped for perf.
+     - Uses simple per-particle sin motion & soft radial gradient.
+     ===================================================== */
+  (function initFlameCanvas(){
+    const canvas = document.getElementById('flameCanvas');
+    const ctx = canvas.getContext('2d', { alpha:true });
+
+    function resize(){
+      canvas.width = innerWidth * devicePixelRatio;
+      canvas.height = innerHeight * devicePixelRatio;
+      canvas.style.width = innerWidth + 'px';
+      canvas.style.height = innerHeight + 'px';
+      ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
+    }
+    addEventListener('resize', resize);
+    resize();
+
+    // particle config (reduce on small screens)
+    const base = Math.max(24, Math.floor(Math.min(innerWidth, 1300) / 30)); // e.g., 40
+    const particleCount = Math.min(80, Math.max(18, base));
+    const particles = [];
+    const colors = [
+      { r:255,g:107,b:107, a:0.14 },
+      { r:255,g:154,b:107, a:0.12 },
+      { r:255,g:216,b:107, a:0.10 },
+      { r:122,g:252,b:255, a:0.06 }
+    ];
+
+    for(let i=0;i<particleCount;i++){
+      particles.push({
+        x: Math.random()*innerWidth,
+        y: innerHeight - (Math.random()*120 + 20),
+        vx: (Math.random()-0.5)*0.6,
+        vy: - (Math.random()*1.6 + 0.6),
+        life: Math.random()*60 + 30,
+        size: Math.random()*18 + 8,
+        wobble: Math.random()*0.02 + 0.01,
+        color: colors[i % colors.length],
+        t: Math.random()*1000
+      });
+    }
+
+    let last = performance.now();
+    function frame(now){
+      const dt = Math.min(40, now - last);
+      last = now;
+      // fade background slightly
+      ctx.clearRect(0,0,innerWidth,innerHeight);
+      // draw gentle radial ambient behind center
+      const grd = ctx.createRadialGradient(innerWidth*0.15, innerHeight*0.75, 0, innerWidth*0.15, innerHeight*0.75, innerWidth*0.9);
+      grd.addColorStop(0, 'rgba(255,110,110,0.02)');
+      grd.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = grd; ctx.fillRect(0,0,innerWidth,innerHeight);
+
+      particles.forEach(p=>{
+        p.t += dt * 0.002;
+        p.x += p.vx + Math.sin(p.t*6)*p.wobble*20;
+        p.y += p.vy + Math.cos(p.t*3)*p.wobble*8;
+        p.vy -= 0.006 * (dt/16); // slight upward acceleration
+        p.life -= dt*0.04;
+        // draw soft radial
+        const alpha = Math.max(0, Math.min(1, p.life / 80)) * p.color.a;
+        const rad = Math.max(2, p.size * (1 + (1 - p.life/80)*0.5));
+        const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, rad);
+        g.addColorStop(0, `rgba(${p.color.r},${p.color.g},${p.color.b},${alpha})`);
+        g.addColorStop(1, `rgba(${p.color.r},${p.color.g},${p.color.b},0)`);
+        ctx.beginPath(); ctx.fillStyle = g; ctx.arc(p.x,p.y,rad,0,Math.PI*2); ctx.fill();
+
+        if(p.life <= 0 || p.y < -80 || p.x < -100 || p.x > innerWidth + 100){
+          // respawn near bottom
+          p.x = Math.random()*innerWidth;
+          p.y = innerHeight - (Math.random()*60 + 20);
+          p.vx = (Math.random()-0.5)*0.6;
+          p.vy = - (Math.random()*1.6 + 0.6);
+          p.life = Math.random()*60 + 30;
+          p.size = Math.random()*18 + 8;
+          p.t = Math.random()*1000;
+        }
+      });
+      animationId = requestAnimationFrame(frame);
+    }
+    let animationId = requestAnimationFrame(frame);
+
+    // pause when not visible to save CPU
+    document.addEventListener('visibilitychange', ()=>{
+      if(document.hidden) cancelAnimationFrame(animationId);
+      else animationId = requestAnimationFrame(frame);
+    });
+  })();
+
+  /* ---------- small SVG flame gentle movement (pure CSS via tiny JS tweak) ---------- */
+  (function svgFlameBreathe(){
+    const svgg = document.getElementById('svggroup');
+    if(!svgg) return;
+    let dir = 1;
+    setInterval(()=>{
+      svgg.style.transform = `translateY(${dir * -2}px) scale(${1 + Math.random()*0.02})`;
+      dir *= -1;
+    }, 1300);
+  })();
+
+  /* ---------- Wheel initial micro-style (neon glow) ---------- */
+  (function styleWheelChips(){
+    const chips = Array.from(wheel.querySelectorAll('.chip'));
+    chips.forEach((c,i)=>{
+      c.style.background = 'linear-gradient(180deg, rgba(255,255,255,0.02), transparent)';
+      c.style.border = '1px solid var(--glass-border)';
+      c.style.padding = '6px';
+      c.style.boxShadow = '0 6px 18px rgba(0,0,0,0.3)';
+      c.style.color = 'var(--text)';
+      // custom neon tint
+      const tints = ['#ff9bb3','#9fe6ff','#fff1b6','#b7ffea','#d8b6ff','#dff3ff'];
+      c.style.backgroundImage = `linear-gradient(90deg, ${tints[i]}20, transparent)`;
+    });
+  })();
+
+  /* ---------- expose compute function ---------- */
+  window.FLAMES_compute = computeFlames;
+
+})();
+</script>
+</body>
+</html>
